@@ -1,0 +1,124 @@
+#!/bin/bash
+# Switch the Pip-Boy Omarchy theme phosphor color between green, amber, and blue.
+
+set -euo pipefail
+
+THEME_DIR="$HOME/.config/omarchy/themes/pip-boy"
+PALETTES_DIR="$THEME_DIR/palettes"
+VARIANTS_DIR="$THEME_DIR/backgrounds-variants"
+STATE_FILE="$HOME/.local/state/omarchy/pip-boy-color"
+CURRENT_THEME_NAME_FILE="$HOME/.local/state/omarchy/current/theme.name"
+CURRENT_BG_LINK="$HOME/.local/state/omarchy/current/background"
+CURRENT_THEME_DIR="$HOME/.local/state/omarchy/current/theme"
+
+usage() {
+  cat <<'EOF'
+Usage:
+  pip-boy-color get
+  pip-boy-color set <green|amber|blue>
+  pip-boy-color <green|amber|blue>
+  pip-boy-color cycle
+  pip-boy-color menu
+EOF
+}
+
+get_color() {
+  local mode="green"
+  if [[ -f $STATE_FILE ]]; then
+    mode=$(<"$STATE_FILE")
+  fi
+  case "$mode" in
+    green|amber|blue) printf '%s\n' "$mode" ;;
+    *) printf 'green\n' ;;
+  esac
+}
+
+set_color() {
+  local mode="${1,,}"
+  case "$mode" in
+    green|amber|blue) ;;
+    *)
+      echo "Invalid Pip-Boy color '$1'. Expected: green, amber, or blue." >&2
+      return 1
+      ;;
+  esac
+
+  local palette="$PALETTES_DIR/$mode.toml"
+  local variant_bg_dir="$VARIANTS_DIR/$mode"
+  if [[ ! -f $palette || ! -d $variant_bg_dir ]]; then
+    echo "Missing Pip-Boy preset files for '$mode' in $THEME_DIR" >&2
+    return 1
+  fi
+
+  mkdir -p "$(dirname "$STATE_FILE")" "$THEME_DIR/backgrounds"
+  printf '%s\n' "$mode" >"$STATE_FILE"
+
+  cp "$palette" "$THEME_DIR/colors.toml"
+  cp "$variant_bg_dir"/*.jpg "$THEME_DIR/backgrounds/"
+
+  local active_theme=""
+  [[ -f $CURRENT_THEME_NAME_FILE ]] && active_theme=$(<"$CURRENT_THEME_NAME_FILE")
+
+  if [[ $active_theme == "pip-boy" ]]; then
+    local cur_bg=""
+    if [[ -L $CURRENT_BG_LINK || -e $CURRENT_BG_LINK ]]; then
+      cur_bg=$(basename "$(readlink -f "$CURRENT_BG_LINK" 2>/dev/null || true)")
+    fi
+
+    OMARCHY_THEME_WAIT=1 OMARCHY_THEME_SKIP_BACKGROUND=1 omarchy-theme-set pip-boy
+
+    if [[ -n $cur_bg && -f $CURRENT_THEME_DIR/backgrounds/$cur_bg ]]; then
+      omarchy-theme-bg-set "$CURRENT_THEME_DIR/backgrounds/$cur_bg" || true
+    elif compgen -G "$CURRENT_THEME_DIR/backgrounds/*.jpg" >/dev/null; then
+      local first_bg
+      first_bg=$(find "$CURRENT_THEME_DIR/backgrounds" -maxdepth 1 -type f | sort | head -n 1)
+      [[ -n $first_bg ]] && omarchy-theme-bg-set "$first_bg" || true
+    fi
+
+    omarchy-theme-bg-cache </dev/null >/dev/null 2>&1 &
+  else
+    OMARCHY_THEME_WAIT=1 omarchy-theme-set pip-boy
+  fi
+}
+
+cycle_color() {
+  local cur next
+  cur=$(get_color)
+  case "$cur" in
+    green) next="amber" ;;
+    amber) next="blue" ;;
+    *) next="green" ;;
+  esac
+  set_color "$next"
+}
+
+open_menu() {
+  local cur choice
+  cur=$(get_color)
+
+  choice=$(omarchy-menu-select "Pip-Boy Color ($cur)" \
+    $'󰝤\tPhosphor Green\tClassic Fallout green CRT' \
+    $'󰝤\tNew Vegas Amber\tFallout New Vegas amber CRT' \
+    $'󰝤\tVault-Tec Blue\tVault-Tec ice-blue CRT' \
+    -- --width 420 || true)
+
+  case "$choice" in
+    *"Phosphor Green"*) set_color green ;;
+    *"New Vegas Amber"*) set_color amber ;;
+    *"Vault-Tec Blue"*) set_color blue ;;
+  esac
+}
+
+cmd="${1:-menu}"
+case "$cmd" in
+  get) get_color ;;
+  set)
+    [[ $# -ge 2 ]] || { usage >&2; exit 1; }
+    set_color "$2"
+    ;;
+  green|amber|blue) set_color "$cmd" ;;
+  cycle) cycle_color ;;
+  menu) open_menu ;;
+  -h|--help|help) usage ;;
+  *) usage >&2; exit 1 ;;
+esac

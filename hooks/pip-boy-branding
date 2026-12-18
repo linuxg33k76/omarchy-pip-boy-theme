@@ -1,0 +1,122 @@
+#!/bin/bash
+# Apply Pip-Boy fastfetch logo and phosphor color (green, amber, or blue)
+# while the pip-boy theme is active, and restore the previous fastfetch logo
+# and config when switching to another theme.
+
+set -euo pipefail
+
+THEME="${1:-}"
+BRAND="$HOME/.config/omarchy/branding"
+THEME_DIR="$HOME/.config/omarchy/themes/pip-boy"
+FF_CONFIG="$HOME/.config/fastfetch/config.jsonc"
+FF_STOCK="/etc/fastfetch/config.jsonc"
+BACKUP_DIR="$HOME/.local/state/omarchy/pip-boy-branding"
+LCARS_BACKUP_DIR="$HOME/.local/state/omarchy/lcars-branding"
+COLOR_STATE_FILE="$HOME/.local/state/omarchy/pip-boy-color"
+
+read_pip_boy_color() {
+  local mode="green"
+  if [[ -f $COLOR_STATE_FILE ]]; then
+    mode=$(<"$COLOR_STATE_FILE")
+  fi
+  case "$mode" in
+    green|amber|blue) printf '%s\n' "$mode" ;;
+    *) printf 'green\n' ;;
+  esac
+}
+
+apply_fastfetch_colors() {
+  local mode
+  mode=$(read_pip_boy_color)
+
+  python3 - "$FF_CONFIG" "$mode" <<'PY'
+import json
+import sys
+
+path, mode = sys.argv[1], sys.argv[2]
+palettes = {
+    "green": {"1": "#2eff66", "2": "#6eff8c", "3": "#ffd84d"},
+    "amber": {"1": "#ffa324", "2": "#ffc766", "3": "#ffe055"},
+    "blue": {"1": "#2ec4ff", "2": "#7ce3ff", "3": "#ffe055"},
+}
+
+try:
+    with open(path) as handle:
+        data = json.load(handle)
+except (OSError, json.JSONDecodeError):
+    sys.exit(1)
+
+logo = data.setdefault("logo", {})
+colors = logo.get("color")
+if not isinstance(colors, dict):
+    colors = {}
+colors.update(palettes.get(mode, palettes["green"]))
+logo["color"] = colors
+
+with open(path, "w") as handle:
+    json.dump(data, handle, indent=2)
+    handle.write("\n")
+PY
+}
+
+apply_pip_boy() {
+  mkdir -p "$BACKUP_DIR" "$BRAND"
+
+  if [[ ! -f $THEME_DIR/about.txt ]]; then
+    echo "Pip-Boy branding file is not in $THEME_DIR" >&2
+    return 0
+  fi
+
+  if [[ ! -e $BRAND/about.txt.pre-pip-boy && ! -L $BRAND/about.txt.pre-pip-boy ]]; then
+    if [[ -e $BRAND/about.txt || -L $BRAND/about.txt ]]; then
+      mv "$BRAND/about.txt" "$BRAND/about.txt.pre-pip-boy"
+    fi
+  fi
+  cp "$THEME_DIR/about.txt" "$BRAND/about.txt"
+
+  if [[ ! -f $FF_CONFIG && -n $FF_STOCK && -f $FF_STOCK ]]; then
+    mkdir -p "$(dirname "$FF_CONFIG")"
+    cp "$FF_STOCK" "$FF_CONFIG"
+    : >"$BACKUP_DIR/fastfetch-created"
+  elif [[ -f $FF_CONFIG && ! -f $BACKUP_DIR/fastfetch.config.jsonc && ! -f $BACKUP_DIR/fastfetch-created ]]; then
+    cp -a "$FF_CONFIG" "$BACKUP_DIR/fastfetch.config.jsonc"
+  fi
+  if [[ -f $FF_CONFIG ]]; then
+    apply_fastfetch_colors || echo "Pip-Boy left the fastfetch config unchanged." >&2
+  fi
+}
+
+restore_previous() {
+  if [[ -e $BRAND/about.txt.pre-pip-boy || -L $BRAND/about.txt.pre-pip-boy ]]; then
+    if [[ $THEME == "lcars" ]] && [[ -f $BRAND/about.txt.pre-lcars && -f $THEME_DIR/about.txt ]] && cmp -s "$BRAND/about.txt.pre-lcars" "$THEME_DIR/about.txt"; then
+      rm -f "$BRAND/about.txt.pre-lcars"
+      mv "$BRAND/about.txt.pre-pip-boy" "$BRAND/about.txt.pre-lcars"
+    else
+      rm -f "$BRAND/about.txt"
+      mv "$BRAND/about.txt.pre-pip-boy" "$BRAND/about.txt"
+    fi
+  fi
+
+  if [[ $THEME == "lcars" ]] && [[ -d $LCARS_BACKUP_DIR ]]; then
+    if [[ -f $BACKUP_DIR/fastfetch-created ]]; then
+      rm -f "$BACKUP_DIR/fastfetch-created" "$LCARS_BACKUP_DIR/fastfetch.config.jsonc"
+      : >"$LCARS_BACKUP_DIR/fastfetch-created"
+    elif [[ -f $BACKUP_DIR/fastfetch.config.jsonc ]]; then
+      mv "$BACKUP_DIR/fastfetch.config.jsonc" "$LCARS_BACKUP_DIR/fastfetch.config.jsonc"
+    fi
+  else
+    if [[ -f $BACKUP_DIR/fastfetch-created ]]; then
+      rm -f "$FF_CONFIG" "$BACKUP_DIR/fastfetch-created"
+    elif [[ -f $BACKUP_DIR/fastfetch.config.jsonc ]]; then
+      mv "$BACKUP_DIR/fastfetch.config.jsonc" "$FF_CONFIG"
+    fi
+  fi
+
+  rmdir "$BACKUP_DIR" 2>/dev/null || true
+}
+
+if [[ $THEME == "pip-boy" ]]; then
+  apply_pip_boy
+elif [[ -e $BRAND/about.txt.pre-pip-boy || -L $BRAND/about.txt.pre-pip-boy || -d $BACKUP_DIR ]]; then
+  restore_previous
+fi
