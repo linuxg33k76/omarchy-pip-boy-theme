@@ -13,7 +13,8 @@ An [Omarchy](https://omarchy.org/) theme inspired by the Fallout Pip-Boy CRT dis
   - **Blue (`blue`)** — Vault-Tec ice-blue CRT (`#040d16` bg, `#7ce3ff` fg, `#2ec4ff` accent)
 - **Four CRT wallpapers** (`1-pipboy-thumbs-up.jpg`, `2-robco-terminal.jpg`, `3-pipboy-crt-screen.jpg`, `4-vault-boy-neon.jpg`) with pre-tinted `green`, `amber`, and `blue` variants in `backgrounds-variants/`.
 - **Vault Boy thumbs-up `fastfetch` logo (`about.txt`)** + `hooks/pip-boy-branding` `theme-set` hook that installs the logo, recolors it to match your active Pip-Boy color, and restores your previous logo/config when switching to another theme.
-- **Color switcher (`pip-boy-color`) & Omarchy Menu integration** — Switch colors from the Omarchy menu (**Appearance → Pip-Boy Color**) or the terminal.
+- **Pip-Boy CRT screensaver (`screensaver.txt`)** — RobCo Industries / Pip-Boy 3000 Mk IV standby screen with Vault Boy thumbs-up art for Omarchy's built-in animated `omarchy-launch-screensaver` (`ttfx`) overlay, automatically activated while Pip-Boy is selected and cleanly restored when switching away.
+- **Color switcher (`pip-boy-color`) & Omarchy Menu integration** — Switch colors from the Omarchy menu (**Appearance → Pip-Boy Color**) or the terminal, or preview the screensaver directly.
 
 ## Install
 

@@ -25,11 +25,14 @@ THEME_DEST="$HOME/.config/omarchy/themes/$THEME_NAME"
 BRAND_DIR="$HOME/.config/omarchy/branding"
 ABOUT_DEST="$BRAND_DIR/about.txt"
 PRE_BACKUP="$BRAND_DIR/about.txt.pre-pip-boy"
+SCREENSAVER_DEST="$BRAND_DIR/screensaver.txt"
+SCREENSAVER_BACKUP="$BRAND_DIR/screensaver.txt.pre-pip-boy"
 HOOK_PATH="$HOME/.config/omarchy/hooks/theme-set.d/pip-boy-branding"
 BIN_PATH="$HOME/.local/bin/pip-boy-color"
 MENU_EXT="$HOME/.config/omarchy/extensions/omarchy-menu.jsonc"
 BACKUP_DIR="$HOME/.local/state/omarchy/pip-boy-branding"
 FF_CONFIG="$HOME/.config/fastfetch/config.jsonc"
+VERSE_WATCH_UNIT="omarchy-verse-watch.service"
 
 echo "==> Removing theme-set branding hook and color switcher"
 rm -f "$HOOK_PATH" "$BIN_PATH"
@@ -51,7 +54,7 @@ PY
   fi
 fi
 
-echo "==> Restoring fastfetch about.txt and config"
+echo "==> Restoring fastfetch about.txt, screensaver, and config"
 if [[ -e $PRE_BACKUP || -L $PRE_BACKUP ]]; then
   rm -f "$ABOUT_DEST"
   mv "$PRE_BACKUP" "$ABOUT_DEST"
@@ -61,6 +64,17 @@ else
     mv "$latest" "$ABOUT_DEST"
     echo "   restored $ABOUT_DEST from $(basename -- "$latest")"
   fi
+fi
+
+if [[ -e $SCREENSAVER_BACKUP || -L $SCREENSAVER_BACKUP ]]; then
+  rm -f "$SCREENSAVER_DEST"
+  mv "$SCREENSAVER_BACKUP" "$SCREENSAVER_DEST"
+fi
+if [[ -f $BACKUP_DIR/verse-watch-enabled ]]; then
+  if command -v systemctl >/dev/null 2>&1 && [[ -f $HOME/.config/systemd/user/$VERSE_WATCH_UNIT ]]; then
+    systemctl --user enable --now "$VERSE_WATCH_UNIT" >/dev/null 2>&1 || true
+  fi
+  rm -f "$BACKUP_DIR/verse-watch-enabled"
 fi
 
 if [[ -f $BACKUP_DIR/fastfetch-created ]]; then

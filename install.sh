@@ -102,6 +102,7 @@ snippet = """  "appearance.pip-boy-color": {"icon":"󰌪","label":"Pip-Boy Color
   "appearance.pip-boy-color.green": {"icon":"󰝤","label":"Phosphor Green","description":"Classic Fallout Pip-Boy green CRT","checked":"[[ $(pip-boy-color get) == 'green' ]]","action":"pip-boy-color set green"},
   "appearance.pip-boy-color.amber": {"icon":"󰝤","label":"New Vegas Amber","description":"Fallout New Vegas amber CRT","checked":"[[ $(pip-boy-color get) == 'amber' ]]","action":"pip-boy-color set amber"},
   "appearance.pip-boy-color.blue": {"icon":"󰝤","label":"Vault-Tec Blue","description":"Vault-Tec ice-blue CRT","checked":"[[ $(pip-boy-color get) == 'blue' ]]","action":"pip-boy-color set blue"},
+  "appearance.pip-boy-color.screensaver": {"icon":"󱄄","label":"Preview Screensaver","description":"Launch the Pip-Boy CRT screensaver now","action":"omarchy-launch-screensaver force"},
 """
 
 idx = text.rfind("}")

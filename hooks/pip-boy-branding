@@ -1,7 +1,8 @@
 #!/bin/bash
-# Apply Pip-Boy fastfetch logo and phosphor color (green, amber, or blue)
-# while the pip-boy theme is active, and restore the previous fastfetch logo
-# and config when switching to another theme.
+# Apply Pip-Boy fastfetch logo, phosphor color (green, amber, or blue), and
+# Pip-Boy screensaver while the pip-boy theme is active, and restore the
+# previous fastfetch logo, fastfetch config, and screensaver (including the
+# verse watcher if it was running) when switching to another theme.
 
 set -euo pipefail
 
@@ -13,6 +14,7 @@ FF_STOCK="/etc/fastfetch/config.jsonc"
 BACKUP_DIR="$HOME/.local/state/omarchy/pip-boy-branding"
 LCARS_BACKUP_DIR="$HOME/.local/state/omarchy/lcars-branding"
 COLOR_STATE_FILE="$HOME/.local/state/omarchy/pip-boy-color"
+VERSE_WATCH_UNIT="omarchy-verse-watch.service"
 
 read_pip_boy_color() {
   local mode="green"
@@ -59,20 +61,48 @@ with open(path, "w") as handle:
 PY
 }
 
+pause_verse_watch() {
+  if [[ ! -f $BACKUP_DIR/verse-watch-enabled ]] && command -v systemctl >/dev/null 2>&1; then
+    if systemctl --user is-enabled --quiet "$VERSE_WATCH_UNIT" 2>/dev/null || \
+       systemctl --user is-active --quiet "$VERSE_WATCH_UNIT" 2>/dev/null; then
+      : >"$BACKUP_DIR/verse-watch-enabled"
+      systemctl --user disable --now "$VERSE_WATCH_UNIT" >/dev/null 2>&1 || true
+    fi
+  fi
+}
+
+resume_verse_watch() {
+  if [[ -f $BACKUP_DIR/verse-watch-enabled ]]; then
+    if command -v systemctl >/dev/null 2>&1 && [[ -f $HOME/.config/systemd/user/$VERSE_WATCH_UNIT ]]; then
+      systemctl --user enable --now "$VERSE_WATCH_UNIT" >/dev/null 2>&1 || true
+    fi
+    rm -f "$BACKUP_DIR/verse-watch-enabled"
+  fi
+}
+
 apply_pip_boy() {
   mkdir -p "$BACKUP_DIR" "$BRAND"
 
-  if [[ ! -f $THEME_DIR/about.txt ]]; then
+  if [[ -f $THEME_DIR/about.txt ]]; then
+    if [[ ! -e $BRAND/about.txt.pre-pip-boy && ! -L $BRAND/about.txt.pre-pip-boy ]]; then
+      if [[ -e $BRAND/about.txt || -L $BRAND/about.txt ]]; then
+        mv "$BRAND/about.txt" "$BRAND/about.txt.pre-pip-boy"
+      fi
+    fi
+    cp "$THEME_DIR/about.txt" "$BRAND/about.txt"
+  else
     echo "Pip-Boy branding file is not in $THEME_DIR" >&2
-    return 0
   fi
 
-  if [[ ! -e $BRAND/about.txt.pre-pip-boy && ! -L $BRAND/about.txt.pre-pip-boy ]]; then
-    if [[ -e $BRAND/about.txt || -L $BRAND/about.txt ]]; then
-      mv "$BRAND/about.txt" "$BRAND/about.txt.pre-pip-boy"
+  if [[ -f $THEME_DIR/screensaver.txt ]]; then
+    pause_verse_watch
+    if [[ ! -e $BRAND/screensaver.txt.pre-pip-boy && ! -L $BRAND/screensaver.txt.pre-pip-boy ]]; then
+      if [[ -e $BRAND/screensaver.txt || -L $BRAND/screensaver.txt ]]; then
+        mv "$BRAND/screensaver.txt" "$BRAND/screensaver.txt.pre-pip-boy"
+      fi
     fi
+    cp "$THEME_DIR/screensaver.txt" "$BRAND/screensaver.txt"
   fi
-  cp "$THEME_DIR/about.txt" "$BRAND/about.txt"
 
   if [[ ! -f $FF_CONFIG && -n $FF_STOCK && -f $FF_STOCK ]]; then
     mkdir -p "$(dirname "$FF_CONFIG")"
@@ -97,6 +127,12 @@ restore_previous() {
     fi
   fi
 
+  if [[ -e $BRAND/screensaver.txt.pre-pip-boy || -L $BRAND/screensaver.txt.pre-pip-boy ]]; then
+    rm -f "$BRAND/screensaver.txt"
+    mv "$BRAND/screensaver.txt.pre-pip-boy" "$BRAND/screensaver.txt"
+  fi
+  resume_verse_watch
+
   if [[ $THEME == "lcars" ]] && [[ -d $LCARS_BACKUP_DIR ]]; then
     if [[ -f $BACKUP_DIR/fastfetch-created ]]; then
       rm -f "$BACKUP_DIR/fastfetch-created" "$LCARS_BACKUP_DIR/fastfetch.config.jsonc"
@@ -117,6 +153,6 @@ restore_previous() {
 
 if [[ $THEME == "pip-boy" ]]; then
   apply_pip_boy
-elif [[ -e $BRAND/about.txt.pre-pip-boy || -L $BRAND/about.txt.pre-pip-boy || -d $BACKUP_DIR ]]; then
+elif [[ -e $BRAND/about.txt.pre-pip-boy || -L $BRAND/about.txt.pre-pip-boy || -e $BRAND/screensaver.txt.pre-pip-boy || -d $BACKUP_DIR ]]; then
   restore_previous
 fi
