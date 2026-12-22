@@ -11,5 +11,6 @@
   "mode.blue": "Vault-Tec Blue",
   "mode.blue.desc": "Vault-Tec ice-blue CRT",
   "action.wallpaper": "Cycle Wallpaper",
-  "action.screensaver": "Preview Screensaver"
+  "action.screensaver": "Preview Screensaver",
+  "action.island": "Open Pip-Boy HUD"
 }

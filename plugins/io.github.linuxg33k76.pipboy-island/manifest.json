@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.linuxg33k76.pipboy-island",
+  "name": "Pip-Boy Island",
+  "version": "1.0.0",
+  "author": "linuxg33k76",
+  "license": "MIT",
+  "description": "Pip-Boy 3000 MK IV inspired dynamic island with Status (computer health), Data (calendar), Inventory (recent files), and Map (weather radar), following the active Omarchy theme.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Pip-Boy Island",
+    "description": "Pip-Boy inspired dynamic island with Status, Data, Inventory, and Map",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "centerBegin"
+  }
+}

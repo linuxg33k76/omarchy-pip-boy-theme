@@ -1,6 +1,7 @@
 #!/bin/bash
 # Install the "Pip Boy" Omarchy theme, Vault Boy fastfetch logo, branding hook,
-# Pip-Boy screensaver, color switcher CLI, and radioactive menu bar plugin.
+# Pip-Boy screensaver, color switcher CLI, radioactive menu bar plugin, and
+# Pip-Boy 3000 MK IV Dynamic Island plugin.
 #
 # Usage: ./install.sh [--no-apply] [--logo-only]
 #
@@ -44,6 +45,9 @@ BIN_DEST="$HOME/.local/bin/pip-boy-color"
 PLUGIN_ID="io.github.linuxg33k76.pip-boy"
 PLUGIN_SRC="$SCRIPT_DIR/plugins/$PLUGIN_ID"
 PLUGIN_DEST="$HOME/.config/omarchy/plugins/$PLUGIN_ID"
+ISLAND_ID="io.github.linuxg33k76.pipboy-island"
+ISLAND_SRC="$SCRIPT_DIR/plugins/$ISLAND_ID"
+ISLAND_DEST="$HOME/.config/omarchy/plugins/$ISLAND_ID"
 MENU_EXT="$HOME/.config/omarchy/extensions/omarchy-menu.jsonc"
 
 install_theme() {
@@ -123,6 +127,25 @@ install_plugin() {
   fi
 }
 
+install_island_plugin() {
+  [[ -d $ISLAND_SRC ]] || return 0
+  echo "==> Installing Pip-Boy Island plugin ($ISLAND_ID)"
+  rm -rf "$ISLAND_DEST"
+  mkdir -p "$ISLAND_DEST"
+  cp -a "$ISLAND_SRC/." "$ISLAND_DEST/"
+
+  if command -v omarchy-shell >/dev/null 2>&1; then
+    omarchy-shell -q shell rescanPlugins >/dev/null 2>&1 || true
+  fi
+
+  if command -v omarchy >/dev/null 2>&1; then
+    if ! omarchy bar put "$ISLAND_ID" --section centerBegin >/dev/null 2>&1; then
+      echo "!! Could not place $ISLAND_ID on the bar automatically; run:" >&2
+      echo "   omarchy bar put $ISLAND_ID --section centerBegin" >&2
+    fi
+  fi
+}
+
 install_fastfetch_logo() {
   echo "==> Installing Vault Boy fastfetch about.txt logo"
   mkdir -p "$BRAND_DIR"
@@ -143,6 +166,7 @@ if (( DO_THEME )); then
   install_color_switcher
   remove_legacy_menu_extension
   install_plugin
+  install_island_plugin
 fi
 
 install_fastfetch_logo

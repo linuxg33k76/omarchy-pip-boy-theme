@@ -268,6 +268,56 @@ BarWidget {
       }
 
       Rectangle {
+        id: islandRow
+        width: parent.width
+        height: Style.space(30)
+        radius: Style.spacing.sm
+        color: islandMouse.containsMouse
+          ? Style.hoverFillFor(Commons.Color.popups.text, Commons.Color.accent)
+          : "transparent"
+
+        Behavior on color {
+          ColorAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic }
+        }
+
+        Row {
+          anchors.fill: parent
+          anchors.leftMargin: Style.space(10)
+          anchors.rightMargin: Style.space(10)
+          spacing: Style.space(8)
+
+          Text {
+            textFormat: Text.PlainText
+            text: "\u{F043C}"
+            color: Commons.Color.accent
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body
+            anchors.verticalCenter: parent.verticalCenter
+          }
+
+          Text {
+            textFormat: Text.PlainText
+            text: strings.t("action.island")
+            color: Commons.Color.popups.text
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body
+            anchors.verticalCenter: parent.verticalCenter
+          }
+        }
+
+        MouseArea {
+          id: islandMouse
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onClicked: {
+            root.popupOpen = false
+            if (root.bar) root.bar.run("omarchy-shell io.github.linuxg33k76.pipboy-island open")
+          }
+        }
+      }
+
+      Rectangle {
         id: wallpaperRow
         width: parent.width
         height: Style.space(30)
