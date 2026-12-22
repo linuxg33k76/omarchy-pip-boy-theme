@@ -1,10 +1,10 @@
 #!/bin/bash
 # Install the "Pip Boy" Omarchy theme, Vault Boy fastfetch logo, branding hook,
-# and green/amber/blue color switcher (CLI + Omarchy menu).
+# Pip-Boy screensaver, color switcher CLI, and radioactive menu bar plugin.
 #
 # Usage: ./install.sh [--no-apply] [--logo-only]
 #
-#   --no-apply   Install the theme, switcher, and branding without applying now.
+#   --no-apply   Install the theme, plugin, and branding without applying now.
 #   --logo-only  Install only the fastfetch about.txt logo.
 set -euo pipefail
 
@@ -41,6 +41,9 @@ HOOK_SRC="$SCRIPT_DIR/hooks/pip-boy-branding"
 HOOK_DIR="$HOME/.config/omarchy/hooks/theme-set.d"
 BIN_SRC="$SCRIPT_DIR/bin/pip-boy-color"
 BIN_DEST="$HOME/.local/bin/pip-boy-color"
+PLUGIN_ID="io.github.linuxg33k76.pip-boy"
+PLUGIN_SRC="$SCRIPT_DIR/plugins/$PLUGIN_ID"
+PLUGIN_DEST="$HOME/.config/omarchy/plugins/$PLUGIN_ID"
 MENU_EXT="$HOME/.config/omarchy/extensions/omarchy-menu.jsonc"
 
 install_theme() {
@@ -81,40 +84,42 @@ install_color_switcher() {
   chmod 755 "$BIN_DEST"
 }
 
-install_menu_extension() {
-  echo "==> Registering Pip-Boy Color in Omarchy Appearance menu"
-  mkdir -p "$(dirname "$MENU_EXT")"
-  if [[ ! -f $MENU_EXT ]]; then
-    printf '{\n}\n' >"$MENU_EXT"
+remove_legacy_menu_extension() {
+  [[ -f $MENU_EXT ]] || return 0
+  if ! grep -q '"appearance\.pip-boy-color' "$MENU_EXT"; then
+    return 0
   fi
-
+  echo "==> Removing legacy Pip-Boy Color entries from Omarchy menu"
   python3 - "$MENU_EXT" <<'PY'
 import pathlib
+import re
 import sys
 
 path = pathlib.Path(sys.argv[1])
 text = path.read_text()
-
-if '"appearance.pip-boy-color"' in text:
-    raise SystemExit(0)
-
-snippet = """  "appearance.pip-boy-color": {"icon":"󰌪","label":"Pip-Boy Color","aliases":["pip-boy","pipboy","pip-boy-color"],"description":"Switch Pip-Boy CRT display between Green, Amber, and Blue"},
-  "appearance.pip-boy-color.green": {"icon":"󰝤","label":"Phosphor Green","description":"Classic Fallout Pip-Boy green CRT","checked":"[[ $(pip-boy-color get) == 'green' ]]","action":"pip-boy-color set green"},
-  "appearance.pip-boy-color.amber": {"icon":"󰝤","label":"New Vegas Amber","description":"Fallout New Vegas amber CRT","checked":"[[ $(pip-boy-color get) == 'amber' ]]","action":"pip-boy-color set amber"},
-  "appearance.pip-boy-color.blue": {"icon":"󰝤","label":"Vault-Tec Blue","description":"Vault-Tec ice-blue CRT","checked":"[[ $(pip-boy-color get) == 'blue' ]]","action":"pip-boy-color set blue"},
-  "appearance.pip-boy-color.screensaver": {"icon":"󱄄","label":"Preview Screensaver","description":"Launch the Pip-Boy CRT screensaver now","action":"omarchy-launch-screensaver force"},
-"""
-
-idx = text.rfind("}")
-if idx < 0:
-    raise SystemExit("Invalid omarchy-menu.jsonc (missing closing brace)")
-
-updated = text[:idx] + snippet + text[idx:]
-path.write_text(updated)
+text = re.sub(r'^[ \t]*"appearance\.pip-boy-color(?:\.[a-z]+)?":[^\n]*\n?', '', text, flags=re.MULTILINE)
+path.write_text(text)
 PY
-
   if command -v omarchy >/dev/null 2>&1; then
     omarchy menu refresh >/dev/null 2>&1 || true
+  fi
+}
+
+install_plugin() {
+  [[ -d $PLUGIN_SRC ]] || return 0
+  echo "==> Installing Pip-Boy bar widget plugin ($PLUGIN_ID)"
+  mkdir -p "$PLUGIN_DEST"
+  cp -a "$PLUGIN_SRC/." "$PLUGIN_DEST/"
+
+  if command -v omarchy-shell >/dev/null 2>&1; then
+    omarchy-shell -q shell rescanPlugins >/dev/null 2>&1 || true
+  fi
+
+  if command -v omarchy >/dev/null 2>&1; then
+    if ! omarchy bar put "$PLUGIN_ID" --section right >/dev/null 2>&1; then
+      echo "!! Could not place $PLUGIN_ID on the bar automatically; run:" >&2
+      echo "   omarchy bar put $PLUGIN_ID --section right" >&2
+    fi
   fi
 }
 
@@ -136,7 +141,8 @@ if (( DO_THEME )); then
   install_theme
   install_hook
   install_color_switcher
-  install_menu_extension
+  remove_legacy_menu_extension
+  install_plugin
 fi
 
 install_fastfetch_logo
@@ -154,4 +160,4 @@ if (( DO_THEME && DO_APPLY )); then
 fi
 
 echo
-echo "Done. Switch Pip-Boy display colors anytime with: pip-boy-color [green|amber|blue|menu]"
+echo "Done. Click the radioactive icon in your bar (or run 'pip-boy-color [green|amber|blue|menu]')."

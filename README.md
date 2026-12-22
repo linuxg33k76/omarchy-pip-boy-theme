@@ -14,7 +14,8 @@ An [Omarchy](https://omarchy.org/) theme inspired by the Fallout Pip-Boy CRT dis
 - **Twelve Fallout / Pip-Boy wallpapers** (`1-pipboy-thumbs-up.jpg`, `2-robco-terminal.jpg`, `3-pipboy-crt-screen.jpg`, `4-vault-boy-neon.jpg`, `5-please-stand-by.jpg`, `6-vault-boy-initiating.jpg`, `7-power-armor-dark.jpg`, `8-vault-111-door.jpg`, `9-nuka-cola-quantum.jpg`, `10-vault-111-boy.jpg`, `11-power-armor-rig.jpg`, `12-ncr-ranger.jpg`) with pre-tinted `green`, `amber`, and `blue` CRT variants in `backgrounds-variants/` (color-matched for CRT/monochrome/glowing pieces, authentic full-color for scenic Fallout artwork).
 - **Vault Boy thumbs-up `fastfetch` logo (`about.txt`)** + `hooks/pip-boy-branding` `theme-set` hook that installs the logo, recolors it to match your active Pip-Boy color, and restores your previous logo/config when switching to another theme.
 - **Pip-Boy CRT screensaver (`screensaver.txt`)** — RobCo Industries / Pip-Boy 3000 Mk IV standby screen with Vault Boy thumbs-up art for Omarchy's built-in animated `omarchy-launch-screensaver` (`ttfx`) overlay, automatically activated while Pip-Boy is selected and cleanly restored when switching away.
-- **Color switcher (`pip-boy-color`) & Omarchy Menu integration** — Switch colors from the Omarchy menu (**Appearance → Pip-Boy Color**) or the terminal, or preview the screensaver directly.
+- **Pip-Boy Control bar widget plugin (`plugins/io.github.linuxg33k76.pip-boy`)** — Radioactive icon (`󰐼`) in the menu bar. Left-click to open the popup card and switch between **Phosphor Green**, **New Vegas Amber**, and **Vault-Tec Blue**, cycle wallpapers, or preview the screensaver; right-click to cycle colors directly.
+- **Color switcher CLI (`bin/pip-boy-color`)** — Still included as the backend used by the bar widget and for terminal/keybind switching.
 
 ## Install
 
@@ -29,7 +30,7 @@ cd ~/code/omarchy-pip-boy-theme
 Options:
 
 ```bash
-./install.sh --no-apply    # Install theme, hook, switcher, and logo without applying now
+./install.sh --no-apply    # Install theme, hook, plugin, switcher, and logo without applying now
 ./install.sh --logo-only   # Install only the fastfetch about.txt logo
 ```
 
@@ -49,7 +50,7 @@ omarchy theme set "Pip Boy"
 
 ## Switching Colors (Green / Amber / Blue)
 
-- **Omarchy Menu**: Open menu → **Appearance → Pip-Boy Color** (or `omarchy menu summon appearance.pip-boy-color`)
+- **Menu bar plugin**: Click the radioactive icon (`󰐼`) on the bar to pick **Phosphor Green**, **New Vegas Amber**, or **Vault-Tec Blue**, cycle wallpapers, or preview the screensaver. Right-click the icon to cycle colors directly.
 - **Interactive picker**: `pip-boy-color` (or `pip-boy-color menu`)
 - **CLI / Keybinding**:
   ```bash

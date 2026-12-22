@@ -1,0 +1,15 @@
+{
+  "title": "Pip-Boy 3000",
+  "subtitle.active": "Display: %1",
+  "subtitle.inactive": "Click a color to activate Pip-Boy",
+  "tooltip": "Pip-Boy 3000 — %1 (right-click to cycle)",
+  "section.display": "CRT Phosphor",
+  "mode.green": "Phosphor Green",
+  "mode.green.desc": "Classic Fallout green CRT",
+  "mode.amber": "New Vegas Amber",
+  "mode.amber.desc": "Fallout New Vegas amber CRT",
+  "mode.blue": "Vault-Tec Blue",
+  "mode.blue.desc": "Vault-Tec ice-blue CRT",
+  "action.wallpaper": "Cycle Wallpaper",
+  "action.screensaver": "Preview Screensaver"
+}

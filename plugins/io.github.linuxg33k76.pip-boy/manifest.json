@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.linuxg33k76.pip-boy",
+  "name": "Pip-Boy Control",
+  "version": "1.0.0",
+  "author": "linuxg33k76",
+  "license": "MIT",
+  "description": "Radioactive bar widget to switch the Pip-Boy Omarchy theme between Phosphor Green, New Vegas Amber, and Vault-Tec Blue, cycle wallpapers, and preview the screensaver.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Pip-Boy",
+    "description": "Switch Pip-Boy CRT colors (Green, Amber, Blue), cycle wallpapers, and preview the screensaver",
+    "category": "Appearance",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

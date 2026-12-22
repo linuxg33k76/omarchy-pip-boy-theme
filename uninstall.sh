@@ -1,5 +1,5 @@
 #!/bin/bash
-# Remove the "Pip Boy" Omarchy theme, branding hook, color switcher, and logo.
+# Remove the "Pip Boy" Omarchy theme, branding hook, bar plugin, color switcher, and logo.
 #
 # Usage: ./uninstall.sh [--keep-theme]
 set -euo pipefail
@@ -29,13 +29,22 @@ SCREENSAVER_DEST="$BRAND_DIR/screensaver.txt"
 SCREENSAVER_BACKUP="$BRAND_DIR/screensaver.txt.pre-pip-boy"
 HOOK_PATH="$HOME/.config/omarchy/hooks/theme-set.d/pip-boy-branding"
 BIN_PATH="$HOME/.local/bin/pip-boy-color"
+PLUGIN_ID="io.github.linuxg33k76.pip-boy"
+PLUGIN_DEST="$HOME/.config/omarchy/plugins/$PLUGIN_ID"
 MENU_EXT="$HOME/.config/omarchy/extensions/omarchy-menu.jsonc"
 BACKUP_DIR="$HOME/.local/state/omarchy/pip-boy-branding"
 FF_CONFIG="$HOME/.config/fastfetch/config.jsonc"
 VERSE_WATCH_UNIT="omarchy-verse-watch.service"
 
-echo "==> Removing theme-set branding hook and color switcher"
+echo "==> Removing theme-set branding hook, color switcher, and bar plugin"
 rm -f "$HOOK_PATH" "$BIN_PATH"
+if command -v omarchy >/dev/null 2>&1; then
+  omarchy plugin disable "$PLUGIN_ID" >/dev/null 2>&1 || true
+fi
+rm -rf "$PLUGIN_DEST"
+if command -v omarchy-shell >/dev/null 2>&1; then
+  omarchy-shell -q shell rescanPlugins >/dev/null 2>&1 || true
+fi
 
 if [[ -f $MENU_EXT ]]; then
   echo "==> Removing Pip-Boy Color entries from Omarchy menu"
