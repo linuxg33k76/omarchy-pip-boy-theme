@@ -52,15 +52,17 @@ Item {
 
     // Inventory header strip
     Row {
+      id: invHeader
       width: parent.width
       height: Style.space(22)
+      spacing: Style.space(8)
 
       PlainText {
+        id: countLabel
         text: root.strings.tn("inv.count", root.items.length).arg(Commons.I18n.formatNumber(root.items.length))
         color: Commons.Color.accent
         font.pixelSize: Style.font.caption
         font.bold: true
-        width: parent.width * 0.45
         anchors.verticalCenter: parent.verticalCenter
       }
 
@@ -70,9 +72,51 @@ Item {
         color: Util.alpha(Commons.Color.foreground, 0.65)
         font.pixelSize: Style.font.caption
         horizontalAlignment: Text.AlignRight
-        width: parent.width * 0.55
+        width: Math.max(40, invHeader.width - countLabel.implicitWidth - homeBtn.width - invHeader.spacing * 2)
         elide: Text.ElideRight
         anchors.verticalCenter: parent.verticalCenter
+      }
+
+      Rectangle {
+        id: homeBtn
+        width: homeRow.implicitWidth + Style.space(14)
+        height: Style.space(20)
+        radius: height / 2
+        color: homeMouse.containsMouse ? Util.alpha(Commons.Color.accent, 0.24) : Util.alpha(Commons.Color.accent, 0.1)
+        border.width: 1
+        border.color: Util.alpha(Commons.Color.accent, 0.45)
+        anchors.verticalCenter: parent.verticalCenter
+
+        Row {
+          id: homeRow
+          anchors.centerIn: parent
+          spacing: Style.space(4)
+
+          PlainText {
+            text: "\u{F0770}"
+            color: Commons.Color.accent
+            font.pixelSize: Style.font.caption - 1
+          }
+          PlainText {
+            text: root.strings.t("inv.openHome")
+            color: Commons.Color.accent
+            font.pixelSize: Style.font.caption - 1
+            font.bold: true
+          }
+        }
+
+        MouseArea {
+          id: homeMouse
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onClicked: {
+            var homePath = Quickshell.env("HOME")
+            if (Model.isSafeAbsolutePath(homePath)) {
+              root.openPath(homePath)
+            }
+          }
+        }
       }
     }
 

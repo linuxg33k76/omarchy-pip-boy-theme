@@ -1,0 +1,237 @@
+import QtQuick
+import qs.Commons
+import qs.Commons as Commons
+import "Model.js" as Model
+
+Item {
+  id: root
+
+  required property var strings
+  property var items: []
+  property int selectedIndex: 0
+
+  signal launchApp(var entry)
+
+  function moveSelection(delta) {
+    if (!items || items.length === 0) return
+    var next = selectedIndex + delta
+    if (next < 0) next = 0
+    if (next >= items.length) next = items.length - 1
+    selectedIndex = next
+    ensureVisible()
+  }
+
+  function activateSelected() {
+    if (!items || items.length === 0) return
+    var idx = Math.max(0, Math.min(items.length - 1, selectedIndex))
+    var entry = items[idx]
+    if (entry) launchApp(entry)
+  }
+
+  function ensureVisible() {
+    var rowH = Style.space(42)
+    var y = selectedIndex * rowH
+    if (y < flick.contentY) {
+      flick.contentY = y
+    } else if (y + rowH > flick.contentY + flick.height) {
+      flick.contentY = Math.max(0, y + rowH - flick.height)
+    }
+  }
+
+  function kindBadge(kind) {
+    if (kind === "tui") return "TUI"
+    if (kind === "web") return "WEB"
+    return "APP"
+  }
+
+  implicitHeight: contentCol.implicitHeight
+
+  Column {
+    id: contentCol
+    width: parent.width
+    spacing: Style.space(6)
+
+    // Header strip
+    Row {
+      id: radioHeader
+      width: parent.width
+      height: Style.space(22)
+      spacing: Style.space(8)
+
+      PlainText {
+        id: countLabel
+        text: root.strings.tn("radio.count", root.items.length).arg(Commons.I18n.formatNumber(root.items.length))
+        color: Commons.Color.accent
+        font.pixelSize: Style.font.caption
+        font.bold: true
+        anchors.verticalCenter: parent.verticalCenter
+      }
+
+      PlainText {
+        text: root.strings.t("radio.hint")
+        color: Util.alpha(Commons.Color.foreground, 0.65)
+        font.pixelSize: Style.font.caption
+        horizontalAlignment: Text.AlignRight
+        width: Math.max(40, radioHeader.width - countLabel.implicitWidth - radioHeader.spacing)
+        elide: Text.ElideRight
+        anchors.verticalCenter: parent.verticalCenter
+      }
+    }
+
+    // Station list
+    Rectangle {
+      width: parent.width
+      height: root.items.length > 0 ? Math.min(Style.space(253), listCol.implicitHeight + Style.space(6)) : Style.space(120)
+      radius: Style.space(12)
+      color: Util.mix(Commons.Color.background, Commons.Color.accent, 0.03)
+      border.width: 1
+      border.color: Util.alpha(Commons.Color.accent, 0.25)
+      clip: true
+
+      PlainText {
+        visible: root.items.length === 0
+        anchors.centerIn: parent
+        text: root.strings.t("radio.empty")
+        color: Util.alpha(Commons.Color.foreground, 0.55)
+        font.pixelSize: Style.font.bodySmall
+      }
+
+      Flickable {
+        id: flick
+        visible: root.items.length > 0
+        anchors.fill: parent
+        anchors.margins: Style.space(3)
+        contentWidth: width
+        contentHeight: listCol.implicitHeight
+        boundsBehavior: Flickable.StopAtBounds
+        clip: true
+
+        Column {
+          id: listCol
+          width: flick.width
+          spacing: Style.space(2)
+
+          Repeater {
+            model: root.items
+
+            delegate: Rectangle {
+              id: rowCard
+              required property int index
+              required property var modelData
+              readonly property bool isSel: index === root.selectedIndex
+              readonly property bool isHovered: rowMouse.containsMouse
+
+              width: listCol.width
+              height: Style.space(39)
+              radius: Style.space(7)
+              color: isSel
+                ? Commons.Color.accent
+                : (isHovered ? Util.alpha(Commons.Color.accent, 0.14) : "transparent")
+
+              Behavior on color {
+                ColorAnimation { duration: Style.duration(100); easing.type: Easing.OutCubic }
+              }
+
+              Row {
+                anchors.fill: parent
+                anchors.leftMargin: Style.space(8)
+                anchors.rightMargin: Style.space(8)
+                spacing: Style.space(8)
+
+                PlainText {
+                  width: Style.space(12)
+                  text: rowCard.isSel ? "▶" : " "
+                  color: Commons.Color.background
+                  font.pixelSize: Style.font.caption
+                  font.bold: true
+                  anchors.verticalCenter: parent.verticalCenter
+                }
+
+                // Frequency dial badge
+                Rectangle {
+                  width: Style.space(44)
+                  height: Style.space(22)
+                  radius: Style.space(5)
+                  anchors.verticalCenter: parent.verticalCenter
+                  color: rowCard.isSel ? Util.alpha(Commons.Color.background, 0.18) : Util.alpha(Commons.Color.accent, 0.12)
+                  border.width: 1
+                  border.color: rowCard.isSel ? Util.alpha(Commons.Color.background, 0.35) : Util.alpha(Commons.Color.accent, 0.32)
+
+                  PlainText {
+                    anchors.centerIn: parent
+                    text: rowCard.modelData.freq
+                    color: rowCard.isSel ? Commons.Color.background : Commons.Color.accent
+                    font.pixelSize: Style.font.caption - 1
+                    font.bold: true
+                  }
+                }
+
+                PlainText {
+                  width: Style.space(18)
+                  text: rowCard.modelData.icon
+                  color: rowCard.isSel ? Commons.Color.background : Commons.Color.accent
+                  font.pixelSize: Style.font.body
+                  anchors.verticalCenter: parent.verticalCenter
+                }
+
+                Column {
+                  width: Math.max(60, parent.width - Style.space(156))
+                  anchors.verticalCenter: parent.verticalCenter
+                  spacing: 0
+
+                  PlainText {
+                    text: rowCard.modelData.name
+                    color: rowCard.isSel ? Commons.Color.background : Commons.Color.foreground
+                    font.pixelSize: Style.font.bodySmall
+                    font.bold: rowCard.isSel
+                    elide: Text.ElideRight
+                    width: parent.width
+                  }
+
+                  PlainText {
+                    text: rowCard.modelData.subtitle
+                    color: rowCard.isSel ? Util.alpha(Commons.Color.background, 0.78) : Util.alpha(Commons.Color.foreground, 0.55)
+                    font.pixelSize: Style.font.caption - 1
+                    elide: Text.ElideRight
+                    width: parent.width
+                  }
+                }
+
+                // Kind pill (TUI / WEB / APP)
+                Rectangle {
+                  width: Style.space(34)
+                  height: Style.space(18)
+                  radius: height / 2
+                  anchors.verticalCenter: parent.verticalCenter
+                  color: rowCard.isSel ? Util.alpha(Commons.Color.background, 0.16) : Util.alpha(Commons.Color.accent, 0.1)
+                  border.width: 1
+                  border.color: rowCard.isSel ? Util.alpha(Commons.Color.background, 0.32) : Util.alpha(Commons.Color.accent, 0.28)
+
+                  PlainText {
+                    anchors.centerIn: parent
+                    text: root.kindBadge(rowCard.modelData.kind)
+                    color: rowCard.isSel ? Commons.Color.background : Commons.Color.accent
+                    font.pixelSize: Style.font.caption - 2
+                    font.bold: true
+                  }
+                }
+              }
+
+              MouseArea {
+                id: rowMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onEntered: root.selectedIndex = rowCard.index
+                onClicked: {
+                  root.selectedIndex = rowCard.index
+                  root.launchApp(rowCard.modelData)
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

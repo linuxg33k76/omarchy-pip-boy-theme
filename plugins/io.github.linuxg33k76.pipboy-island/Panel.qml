@@ -26,6 +26,7 @@ Panel {
 
   property date nowDate: new Date()
   property var recentFiles: []
+  property var radioApps: []
 
   property var locationInfo: null
   property var weather: null
@@ -44,6 +45,7 @@ Panel {
   }
   readonly property string telemetryScript: pluginDir + "/scripts/telemetry.py"
   readonly property string recentFilesScript: pluginDir + "/scripts/recent_files.py"
+  readonly property string mediaAppsScript: pluginDir + "/scripts/media_apps.py"
   readonly property string weatherConfigPath: Quickshell.env("HOME") + "/.local/state/omarchy/settings/weather.json"
   readonly property string userAgent: "omarchy-shell (+https://github.com/omacom/omarchy)"
 
@@ -65,6 +67,9 @@ Panel {
     if (t === "inv") {
       return Commons.I18n.formatNumber(recentFiles.length)
     }
+    if (t === "radio") {
+      return Commons.I18n.formatNumber(radioApps.length)
+    }
     if (t === "map") {
       if (!weather) return "--"
       var temp = useImperial ? Model.cToF(weather.tempC) : weather.tempC
@@ -77,7 +82,8 @@ Panel {
     { id: "stat", label: i18n.t("tab.stat") },
     { id: "data", label: i18n.t("tab.data") },
     { id: "inv", label: i18n.t("tab.inv") },
-    { id: "map", label: i18n.t("tab.map") }
+    { id: "map", label: i18n.t("tab.map") },
+    { id: "radio", label: i18n.t("tab.radio") }
   ]
 
   Commons.Translations {
@@ -115,6 +121,24 @@ Panel {
     else if (t === "data") nowDate = new Date()
     else if (t === "inv") runRecentFiles()
     else if (t === "map") syncWeather()
+    else if (t === "radio") runMediaApps()
+  }
+
+  function runMediaApps() {
+    if (mediaProc.running) return
+    mediaProc.command = ["python3", root.mediaAppsScript]
+    mediaProc.running = true
+  }
+
+  function launchMediaApp(entry) {
+    if (!entry) return
+    if (entry.kind === "tui" && Model.isSafeCommandName(entry.exec)) {
+      Quickshell.execDetached(["omarchy-launch-tui", entry.exec])
+      root.close()
+    } else if (Model.isSafeDesktopId(entry.desktopId)) {
+      Quickshell.execDetached(["gtk-launch", entry.desktopId])
+      root.close()
+    }
   }
 
   function runTelemetry() {
@@ -202,6 +226,7 @@ Panel {
   Component.onCompleted: {
     runTelemetry()
     runRecentFiles()
+    runMediaApps()
   }
 
   // Timers stay stopped when idle
@@ -269,6 +294,15 @@ Panel {
     stdout: StdioCollector {
       onStreamFinished: {
         root.recentFiles = Model.parseRecentFiles(this.text)
+      }
+    }
+  }
+
+  Process {
+    id: mediaProc
+    stdout: StdioCollector {
+      onStreamFinished: {
+        root.radioApps = Model.parseMediaApps(this.text)
       }
     }
   }
@@ -357,18 +391,22 @@ Panel {
           root.cycleTab(dx)
         } else if (dy !== 0 && root.activeTab === "inv") {
           invView.moveSelection(dy)
+        } else if (dy !== 0 && root.activeTab === "radio") {
+          radioView.moveSelection(dy)
         } else if (dy !== 0 && root.activeTab === "data") {
           dataView.shiftMonth(dy)
         }
       }
       onActivateRequested: {
         if (root.activeTab === "inv") invView.activateSelected()
+        else if (root.activeTab === "radio") radioView.activateSelected()
       }
       onTextKey: function(t) {
         if (t === "1") root.selectTab("stat")
         else if (t === "2") root.selectTab("data")
         else if (t === "3") root.selectTab("inv")
         else if (t === "4") root.selectTab("map")
+        else if (t === "5") root.selectTab("radio")
         else if (t === "r" || t === "R") root.refreshActiveTab()
         else if (t === "t" || t === "T") {
           if (root.activeTab === "data") dataView.jumpToday()
@@ -483,6 +521,7 @@ Panel {
             if (root.activeTab === "data") return dataView.implicitHeight
             if (root.activeTab === "inv") return invView.implicitHeight
             if (root.activeTab === "map") return mapView.implicitHeight
+            if (root.activeTab === "radio") return radioView.implicitHeight
             return statView.implicitHeight
           }
 
@@ -533,6 +572,15 @@ Panel {
               root.autoSync = !root.autoSync
               if (root.autoSync && !root.weather) root.syncWeather()
             }
+          }
+
+          RadioView {
+            id: radioView
+            visible: root.activeTab === "radio"
+            width: parent.width
+            strings: i18n
+            items: root.radioApps
+            onLaunchApp: function(entry) { root.launchMediaApp(entry) }
           }
         }
 

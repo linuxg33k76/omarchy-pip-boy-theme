@@ -15,7 +15,8 @@ assert.strictEqual(M.parentDirOf("/home/user/doc.txt"), "/home/user")
 assert.strictEqual(M.normalizeTab("MAP"), "map")
 assert.strictEqual(M.normalizeTab("invalid"), "stat")
 assert.strictEqual(M.stepTab("stat", 1), "data")
-assert.strictEqual(M.stepTab("stat", -1), "map")
+assert.strictEqual(M.stepTab("stat", -1), "radio")
+assert.strictEqual(M.stepTab("radio", 1), "stat")
 
 // STAT
 const t = M.parseTelemetry(JSON.stringify({
@@ -36,6 +37,14 @@ assert.strictEqual(M.metricSeverity(90), "urgent")
 assert.strictEqual(M.metricSeverity(70), "warning")
 assert.strictEqual(M.metricSeverity(20), "accent")
 assert.strictEqual(M.formatUptime(90061), "1d 1h")
+assert.strictEqual(M.formatBatteryEta(20100), "5h 35m")
+assert.strictEqual(M.formatBatteryEta(125), "2m")
+assert.strictEqual(M.formatBatteryEta(30), "<1m")
+assert.strictEqual(M.formatBatteryEta(0), "")
+const tEta = M.parseTelemetry({ hasBattery: true, batteryPercent: 65, batteryStatus: "Discharging", batteryEtaSeconds: 20100 })
+assert.strictEqual(tEta.batteryEtaSeconds, 20100)
+const tAc = M.parseTelemetry({ hasBattery: false, batteryPercent: 100, batteryStatus: "AC", batteryEtaSeconds: 20100 })
+assert.strictEqual(tAc.batteryEtaSeconds, null)
 assert.strictEqual(M.formatBytes(1536), "1.5 KB")
 
 // DATA
@@ -94,5 +103,20 @@ assert.strictEqual(w.windDir, "E")
 assert.strictEqual(w.daily.length, 3)
 assert.strictEqual(w.daily[0].date, "2026-12-23")
 assert.strictEqual(M.parseOpenMeteo({ current: { temperature_2m: 999 } }, ""), null)
+
+// RADIO
+const apps = M.parseMediaApps({
+  items: [
+    { name: "cliamp", desktopId: "cliamp", exec: "cliamp", kind: "tui", freq: "91.5" },
+    { name: "Spotify", desktopId: "spotify", exec: "", kind: "gui", freq: "93.1" },
+    { name: "Bad", desktopId: "bad;id", exec: "x", kind: "gui" },
+    { name: "BadTui", desktopId: "badtui", exec: "cliamp; rm -rf", kind: "tui" },
+    { name: "Apple Music", desktopId: "chrome-blgdilankhbcpipclgpdndahbehalgkh-Default", kind: "web", freq: "94.7" }
+  ]
+})
+assert.strictEqual(apps.length, 3)
+assert.strictEqual(apps[0].icon, "\u{F147D}")
+assert.strictEqual(apps[1].icon, "\u{F04C7}")
+assert.strictEqual(apps[2].icon, "\u{F0035}")
 
 console.log("model.test.js: all assertions passed")

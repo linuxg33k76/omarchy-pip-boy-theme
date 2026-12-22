@@ -1,6 +1,6 @@
 {
   "header.title": "PIP-BOY 3000 MK IV",
-  "header.hints": "1-4 · R · ESC",
+  "header.hints": "1-5 · R · ESC",
   "header.refresh": "SYNC",
   "tooltip": "Pip-Boy 3000 MK IV — %1 · %2 (R-click/scroll: tabs · M-click: sync)",
 
@@ -8,6 +8,7 @@
   "tab.data": "DATA",
   "tab.inv": "INV",
   "tab.map": "MAP",
+  "tab.radio": "RADIO",
 
   "footer.hp": "HP %1/100",
   "footer.cnd": "CND",
@@ -28,6 +29,8 @@
   "stat.bat.charging": "CHG",
   "stat.bat.discharging": "BAT",
   "stat.bat.full": "FULL",
+  "stat.bat.eta": "%1 LEFT",
+  "stat.bat.etaCharging": "%1 FULL",
   "stat.uptime": "UP %1",
   "stat.waiting": "SAMPLING TELEMETRY...",
 
@@ -43,6 +46,7 @@
   "inv.weight": "WT %1",
   "inv.empty": "NO RECENT ITEMS DETECTED",
   "inv.openDir": "Open folder",
+  "inv.openHome": "HOME",
   "inv.hint": "↑/↓ SELECT · ENTER OPEN",
 
   "map.locating": "ACQUIRING SIGNAL...",
@@ -67,5 +71,12 @@
   "map.wind.mph": "%1 mph",
   "map.wind.kmh": "%1 km/h",
   "map.precip.mm": "%1 mm",
-  "map.hum.pct": "%1%"
+  "map.hum.pct": "%1%",
+
+  "radio.count": {
+    "one": "%1 STATION",
+    "other": "%1 STATIONS"
+  },
+  "radio.empty": "NO MEDIA PLAYERS DETECTED",
+  "radio.hint": "↑/↓ SELECT · ENTER TUNE"
 }

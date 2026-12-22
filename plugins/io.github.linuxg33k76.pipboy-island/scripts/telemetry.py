@@ -47,22 +47,47 @@ def read_mem():
     return total, used, round(pct, 1)
 
 
+def _read_int(path):
+    try:
+        return int(path.read_text(encoding="utf-8").strip())
+    except Exception:
+        return None
+
+
 def read_battery():
     ps = Path("/sys/class/power_supply")
     if not ps.is_dir():
-        return False, 100, "AC"
+        return False, 100, "AC", None
     for entry in sorted(ps.iterdir()):
         if not entry.name.startswith("BAT"):
             continue
-        cap_file = entry / "capacity"
+        cap = _read_int(entry / "capacity")
+        if cap is None:
+            continue
         stat_file = entry / "status"
         try:
-            cap = int(cap_file.read_text(encoding="utf-8").strip())
             status = stat_file.read_text(encoding="utf-8").strip() if stat_file.exists() else "Unknown"
-            return True, max(0, min(100, cap)), status
         except Exception:
-            continue
-    return False, 100, "AC"
+            status = "Unknown"
+
+        eta_seconds = None
+        st_lower = status.lower()
+        if st_lower in ("discharging", "charging"):
+            now_val = _read_int(entry / "energy_now")
+            full_val = _read_int(entry / "energy_full")
+            rate_val = _read_int(entry / "power_now")
+            if now_val is None or full_val is None or rate_val is None:
+                now_val = _read_int(entry / "charge_now")
+                full_val = _read_int(entry / "charge_full")
+                rate_val = _read_int(entry / "current_now")
+            if now_val is not None and full_val is not None and rate_val is not None and rate_val > 0:
+                rem = now_val if st_lower == "discharging" else max(0, full_val - now_val)
+                secs = int((rem / rate_val) * 3600)
+                if 0 < secs <= 99 * 3600:
+                    eta_seconds = secs
+
+        return True, max(0, min(100, cap)), status, eta_seconds
+    return False, 100, "AC", None
 
 
 def read_temp():
@@ -114,7 +139,7 @@ def main():
     except Exception:
         disk_total, disk_used, disk_pct = 0, 0, 0.0
 
-    has_bat, bat_pct, bat_status = read_battery()
+    has_bat, bat_pct, bat_status, bat_eta = read_battery()
     uname = platform.uname()
     try:
         load1 = round(os.getloadavg()[0], 2)
@@ -136,6 +161,7 @@ def main():
         "hasBattery": has_bat,
         "batteryPercent": bat_pct,
         "batteryStatus": bat_status,
+        "batteryEtaSeconds": bat_eta,
         "tempC": read_temp(),
         "uptimeSeconds": read_uptime(),
         "kernel": uname.release,

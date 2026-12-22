@@ -10,6 +10,36 @@ Item {
   property var telemetry: null
   property int healthScore: 100
   property string healthTier: "optimal"
+  property bool showBatteryEta: false
+
+  readonly property bool canShowBatteryEta: root.telemetry !== null &&
+    root.telemetry.hasBattery === true &&
+    root.telemetry.batteryEtaSeconds !== null &&
+    root.telemetry.batteryEtaSeconds > 0
+
+  Timer {
+    id: pwrCycleTimer
+    interval: 3000
+    repeat: true
+    running: root.visible && root.canShowBatteryEta
+    onTriggered: root.showBatteryEta = !root.showBatteryEta
+  }
+
+  onCanShowBatteryEtaChanged: {
+    if (!canShowBatteryEta) showBatteryEta = false
+  }
+
+  function pwrDisplayText(m) {
+    if (!m) return "--"
+    if (root.showBatteryEta && root.canShowBatteryEta) {
+      var eta = Model.formatBatteryEta(m.batteryEtaSeconds)
+      var st = String(m.batteryStatus || "").toLowerCase()
+      return st === "charging"
+        ? root.strings.t("stat.bat.etaCharging").arg(eta)
+        : root.strings.t("stat.bat.eta").arg(eta)
+    }
+    return root.pwrLabel(m) + " " + Commons.I18n.formatNumber(Math.round(m.batteryPercent)) + "%"
+  }
 
   readonly property color statusColor: {
     if (healthTier === "critical") return Commons.Color.urgent
@@ -246,6 +276,16 @@ Item {
           border.width: 1
           border.color: Util.alpha(Commons.Color.accent, 0.3)
 
+          MouseArea {
+            anchors.fill: parent
+            enabled: root.canShowBatteryEta
+            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onClicked: {
+              root.showBatteryEta = !root.showBatteryEta
+              pwrCycleTimer.restart()
+            }
+          }
+
           Column {
             anchors.fill: parent
             anchors.margins: Style.space(8)
@@ -258,19 +298,18 @@ Item {
                 color: Commons.Color.foreground
                 font.pixelSize: Style.font.bodySmall
                 font.bold: true
-                width: parent.width * 0.45
+                width: parent.width * 0.4
               }
               PlainText {
-                text: root.telemetry
-                  ? (root.pwrLabel(root.telemetry) + " " + Commons.I18n.formatNumber(Math.round(root.telemetry.batteryPercent)) + "%")
-                  : "--"
+                text: root.pwrDisplayText(root.telemetry)
                 color: (root.telemetry && root.telemetry.hasBattery && root.telemetry.batteryPercent < 20 && String(root.telemetry.batteryStatus).toLowerCase() === "discharging")
                   ? Commons.Color.urgent
                   : Commons.Color.accent
                 font.pixelSize: Style.font.bodySmall
                 font.bold: true
                 horizontalAlignment: Text.AlignRight
-                width: parent.width * 0.55
+                width: parent.width * 0.6
+                elide: Text.ElideRight
               }
             }
 

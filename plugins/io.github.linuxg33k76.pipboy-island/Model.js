@@ -1,7 +1,7 @@
 // Pure JS model & UI-safety helpers for io.github.linuxg33k76.pipboy-island.
 // Kept Qt-free so Node unit tests can exercise every parser & sanitizer directly.
 
-var TABS = ["stat", "data", "inv", "map"]
+var TABS = ["stat", "data", "inv", "map", "radio"]
 
 function clamp(value, min, max) {
   var n = Number(value)
@@ -87,6 +87,10 @@ function parseTelemetry(raw) {
   var hasBattery = data.hasBattery === true
   var batPct = hasBattery ? clamp(data.batteryPercent, 0, 100) : 100
   var batStatus = cleanPlainText(data.batteryStatus || (hasBattery ? "Unknown" : "AC"), 20)
+  var batEta = (hasBattery && data.batteryEtaSeconds !== null && data.batteryEtaSeconds !== undefined &&
+    isFinite(Number(data.batteryEtaSeconds)) && Number(data.batteryEtaSeconds) > 0)
+    ? Math.round(clamp(data.batteryEtaSeconds, 1, 99 * 3600))
+    : null
 
   var tempC = data.tempC !== null && data.tempC !== undefined && isFinite(Number(data.tempC))
     ? clamp(data.tempC, -20, 150)
@@ -107,6 +111,7 @@ function parseTelemetry(raw) {
     hasBattery: hasBattery,
     batteryPercent: batPct,
     batteryStatus: batStatus,
+    batteryEtaSeconds: batEta,
     tempC: tempC,
     uptimeSeconds: Math.max(0, Number(data.uptimeSeconds) || 0),
     kernel: cleanPlainText(data.kernel || "", 40),
@@ -181,6 +186,16 @@ function formatUptime(seconds) {
   var hrs = Math.floor((s % 86400) / 3600)
   var mins = Math.floor((s % 3600) / 60)
   if (days > 0) return days + "d " + hrs + "h"
+  if (hrs > 0) return hrs + "h " + mins + "m"
+  return mins + "m"
+}
+
+function formatBatteryEta(seconds) {
+  var s = Math.floor(Number(seconds) || 0)
+  if (s <= 0) return ""
+  if (s < 60) return "<1m"
+  var hrs = Math.floor(s / 3600)
+  var mins = Math.floor((s % 3600) / 60)
   if (hrs > 0) return hrs + "h " + mins + "m"
   return mins + "m"
 }
@@ -544,6 +559,63 @@ function parseOpenMeteo(raw, todayKey) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// RADIO — Installed Media Apps
+// ---------------------------------------------------------------------------
+
+function mediaIconFor(name, desktopId) {
+  var hay = (String(name || "") + " " + String(desktopId || "")).toLowerCase()
+  if (hay.indexOf("spotify") >= 0) return "\u{F04C7}"
+  if (hay.indexOf("apple music") >= 0 || hay.indexOf("applemusic") >= 0 || hay.indexOf("blgdilankhbcpipclgpdndahbehalgkh") >= 0) return "\u{F0035}"
+  if (hay.indexOf("cliamp") >= 0) return "\u{F147D}"
+  if (hay.indexOf("youtube") >= 0) return "\u{F05C3}"
+  if (hay.indexOf("flowtunes") >= 0) return "\u{F0439}"
+  if (hay.indexOf("mpv") >= 0 || hay.indexOf("vlc") >= 0 || hay.indexOf("omaview") >= 0 || hay.indexOf("viewer") >= 0 || hay.indexOf("video") >= 0) return "\u{F0230}"
+  return "\u{F075A}"
+}
+
+function isSafeDesktopId(value) {
+  if (typeof value !== "string") return false
+  return /^[A-Za-z0-9._-]{1,128}$/.test(value)
+}
+
+function isSafeCommandName(value) {
+  if (typeof value !== "string") return false
+  return /^[A-Za-z0-9._+/-]{1,128}$/.test(value) && !/[\u0000-\u001F\u007F]/.test(value)
+}
+
+function parseMediaApps(raw) {
+  var data = typeof raw === "string" ? safeJsonParse(raw) : raw
+  var arr = Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : [])
+  var out = []
+  var seen = {}
+
+  for (var i = 0; i < arr.length && out.length < 12; i++) {
+    var item = arr[i]
+    if (!item || typeof item !== "object") continue
+    var desktopId = String(item.desktopId || "")
+    if (!isSafeDesktopId(desktopId) || seen[desktopId]) continue
+    seen[desktopId] = true
+
+    var kind = String(item.kind || "gui").toLowerCase()
+    if (kind !== "tui" && kind !== "web" && kind !== "gui") kind = "gui"
+    var execCmd = String(item.exec || "")
+    if (kind === "tui" && !isSafeCommandName(execCmd)) continue
+
+    var name = cleanPlainText(item.name || desktopId, 48)
+    out.push({
+      name: name,
+      desktopId: desktopId,
+      exec: kind === "tui" ? execCmd : "",
+      kind: kind,
+      subtitle: cleanPlainText(item.subtitle || "", 60),
+      freq: cleanPlainText(item.freq || "98.3", 8),
+      icon: mediaIconFor(name, desktopId)
+    })
+  }
+  return out
+}
+
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     TABS: TABS,
@@ -560,6 +632,7 @@ if (typeof module !== "undefined" && module.exports) {
     computeApScore: computeApScore,
     formatBytes: formatBytes,
     formatUptime: formatUptime,
+    formatBatteryEta: formatBatteryEta,
     dateKey: dateKey,
     stepMonth: stepMonth,
     weekdayOrder: weekdayOrder,
@@ -583,6 +656,10 @@ if (typeof module !== "undefined" && module.exports) {
     shouldUseImperial: shouldUseImperial,
     cToF: cToF,
     kmhToMph: kmhToMph,
-    parseOpenMeteo: parseOpenMeteo
+    parseOpenMeteo: parseOpenMeteo,
+    mediaIconFor: mediaIconFor,
+    isSafeDesktopId: isSafeDesktopId,
+    isSafeCommandName: isSafeCommandName,
+    parseMediaApps: parseMediaApps
   }
 }

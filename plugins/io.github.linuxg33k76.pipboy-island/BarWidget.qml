@@ -44,6 +44,7 @@ BarWidget {
     if (activeTab === "data") return i18n.t("tab.data")
     if (activeTab === "inv") return i18n.t("tab.inv")
     if (activeTab === "map") return i18n.t("tab.map")
+    if (activeTab === "radio") return i18n.t("tab.radio")
     return i18n.t("tab.stat")
   }
 
@@ -130,13 +131,13 @@ BarWidget {
         anchors.verticalCenter: parent.verticalCenter
       }
 
-      // 4 animated mode indicator pips
+      // 5 animated mode indicator pips
       Row {
         spacing: Style.space(2)
         anchors.verticalCenter: parent.verticalCenter
 
         Repeater {
-          model: 4
+          model: 5
           delegate: Rectangle {
             required property int index
             readonly property bool isActive: index === root.activeTabIndex
