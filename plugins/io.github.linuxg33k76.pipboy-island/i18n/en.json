@@ -51,6 +51,13 @@
 
   "map.locating": "ACQUIRING SIGNAL...",
   "map.error": "WEATHER LINK OFFLINE",
+  "map.locNotFound": "SECTOR NOT FOUND",
+  "map.locButton": "LOC",
+  "map.autoButton": "AUTO",
+  "map.setButton": "SET",
+  "map.locPlaceholder": "City, ST or lat, lon...",
+  "map.mode.auto": "AUTO",
+  "map.mode.custom": "SET",
   "map.wind": "WIND",
   "map.hum": "HUM",
   "map.precip": "RAD/PCP",

@@ -11,6 +11,7 @@ PanelWindow {
   id: root
 
   required property bool open
+  property bool editingInput: false
   property QtObject bar: null
   property Item anchorItem: null
   property var owner: null
@@ -38,7 +39,7 @@ PanelWindow {
   WlrLayershell.layer: WlrLayer.Overlay
   WlrLayershell.namespace: "pipboy-island"
   WlrLayershell.keyboardFocus: open
-    ? (focusPrimed ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive)
+    ? ((editingInput || !focusPrimed) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand)
     : WlrKeyboardFocus.None
 
   anchors {

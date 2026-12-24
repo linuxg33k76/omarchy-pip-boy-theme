@@ -29,6 +29,8 @@ Panel {
   property var radioApps: []
 
   property var locationInfo: null
+  property string locationMode: "default" // "auto" | "custom" | "default"
+  property bool customGeocodePending: false
   property var weather: null
   property bool weatherLoading: false
   property string weatherError: ""
@@ -46,6 +48,8 @@ Panel {
   readonly property string telemetryScript: pluginDir + "/scripts/telemetry.py"
   readonly property string recentFilesScript: pluginDir + "/scripts/recent_files.py"
   readonly property string mediaAppsScript: pluginDir + "/scripts/media_apps.py"
+  readonly property string saveLocationScript: pluginDir + "/scripts/save_location.py"
+  readonly property string savedLocationPath: Quickshell.env("HOME") + "/.local/state/omarchy/pipboy-island-location.json"
   readonly property string weatherConfigPath: Quickshell.env("HOME") + "/.local/state/omarchy/settings/weather.json"
   readonly property string userAgent: "omarchy-shell (+https://github.com/omacom/omarchy)"
 
@@ -158,10 +162,62 @@ Panel {
     recentProc.running = true
   }
 
+  function saveLocationPreference(args) {
+    if (saveLocationProc.running) return
+    saveLocationProc.command = ["python3", root.saveLocationScript].concat(args)
+    saveLocationProc.running = true
+  }
+
+  function useCurrentLocation() {
+    root.locationMode = "auto"
+    root.customGeocodePending = false
+    root.weatherError = ""
+    root.weatherLoading = true
+    saveLocationPreference(["auto"])
+    fetchGeoIp()
+  }
+
+  function setCustomLocation(rawQuery) {
+    var parsed = Model.parseLocationQuery(rawQuery)
+    if (!parsed) {
+      root.weatherError = i18n.t("map.locNotFound")
+      return
+    }
+    root.weatherError = ""
+    root.weatherLoading = true
+    if (parsed.type === "coords") {
+      var loc = {
+        name: parsed.name,
+        country: "",
+        hasCoords: true,
+        lat: parsed.lat,
+        lon: parsed.lon
+      }
+      root.locationMode = "custom"
+      root.customGeocodePending = false
+      root.applyLocation(loc)
+      saveLocationPreference(["custom", loc.name, "", String(loc.lat), String(loc.lon)])
+      fetchForecast(loc.lat, loc.lon)
+    } else {
+      root.customGeocodePending = true
+      fetchGeocode(parsed.query)
+    }
+  }
+
   function syncWeather() {
     if (weatherLoading) return
     weatherError = ""
     weatherLoading = true
+    root.customGeocodePending = false
+    savedLocationFile.reload()
+    if (root.locationMode === "auto") {
+      fetchGeoIp()
+      return
+    }
+    if (root.locationMode === "custom" && locationInfo && locationInfo.hasCoords) {
+      fetchForecast(locationInfo.lat, locationInfo.lon)
+      return
+    }
     locationFile.reload()
     if (locationInfo && locationInfo.hasCoords) {
       fetchForecast(locationInfo.lat, locationInfo.lon)
@@ -255,12 +311,35 @@ Panel {
   }
 
   FileView {
+    id: savedLocationFile
+    path: root.savedLocationPath
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: {
+      var saved = Model.parseSavedLocation(text())
+      if (!saved) {
+        root.locationMode = "default"
+        return
+      }
+      root.locationMode = saved.mode
+      if (saved.mode === "custom" && saved.loc) {
+        root.applyLocation(saved.loc)
+      }
+    }
+    onLoadFailed: {
+      root.locationMode = "default"
+    }
+  }
+
+  FileView {
     id: locationFile
     path: root.weatherConfigPath
     watchChanges: true
     printErrors: false
     onFileChanged: reload()
     onLoaded: {
+      if (root.locationMode === "auto" || root.locationMode === "custom") return
       var parsed = Model.parseLocationFile(text())
       if (!parsed) return
       // Keep already-resolved coordinates when weather.json only holds the same city name.
@@ -271,6 +350,10 @@ Panel {
       root.applyLocation(parsed)
     }
     onLoadFailed: {}
+  }
+
+  Process {
+    id: saveLocationProc
   }
 
   Process {
@@ -333,17 +416,34 @@ Panel {
     id: geocodeProc
     stdout: StdioCollector {
       onStreamFinished: {
+        var wasCustom = root.customGeocodePending
+        root.customGeocodePending = false
         var parsed = Model.parseGeocodeResponse(this.text, root.geocodeHint)
         if (parsed && parsed.hasCoords) {
           root.applyLocation(parsed)
+          if (wasCustom) {
+            root.locationMode = "custom"
+            root.saveLocationPreference(["custom", parsed.name, parsed.country || "", String(parsed.lat), String(parsed.lon)])
+          }
           root.fetchForecast(parsed.lat, parsed.lon)
+        } else if (wasCustom) {
+          root.weatherLoading = false
+          root.weatherError = i18n.t("map.locNotFound")
         } else {
           root.fetchGeoIp()
         }
       }
     }
     onExited: function(code) {
-      if (code !== 0) root.fetchGeoIp()
+      if (code !== 0) {
+        if (root.customGeocodePending) {
+          root.customGeocodePending = false
+          root.weatherLoading = false
+          root.weatherError = i18n.t("map.locNotFound")
+        } else {
+          root.fetchGeoIp()
+        }
+      }
     }
   }
 
@@ -375,6 +475,7 @@ Panel {
   PipBoyWindow {
     id: hud
     open: root.opened
+    editingInput: root.activeTab === "map" && mapView.editingLocation
     bar: root.bar
     anchorItem: root.anchorItem
     owner: root.hostWidget || root
@@ -385,6 +486,7 @@ Panel {
 
     PanelKeyCatcher {
       anchors.fill: parent
+      blocked: root.activeTab === "map" && mapView.editingLocation
       onCloseRequested: root.close()
       onMoveRequested: function(dx, dy) {
         if (dx !== 0) {
@@ -414,6 +516,10 @@ Panel {
           if (root.activeTab === "map") {
             root.unitOverridden = true
             root.useImperial = !root.useImperial
+          }
+        } else if (t === "l" || t === "L") {
+          if (root.activeTab === "map") {
+            mapView.openLocationEditor()
           }
         } else if (t === "[") {
           if (root.activeTab === "data") dataView.shiftMonth(-1)
@@ -559,6 +665,7 @@ Panel {
             strings: i18n
             weather: root.weather
             locationInfo: root.locationInfo
+            locationMode: root.locationMode
             useImperial: root.useImperial
             autoSync: root.autoSync
             loading: root.weatherLoading
@@ -572,6 +679,8 @@ Panel {
               root.autoSync = !root.autoSync
               if (root.autoSync && !root.weather) root.syncWeather()
             }
+            onRequestCurrentLocation: root.useCurrentLocation()
+            onSubmitLocation: function(query) { root.setCustomLocation(query) }
           }
 
           RadioView {

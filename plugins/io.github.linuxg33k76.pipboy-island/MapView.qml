@@ -9,14 +9,40 @@ Item {
   required property var strings
   property var weather: null
   property var locationInfo: null
+  property string locationMode: "default" // "auto" | "custom" | "default"
   property bool useImperial: true
   property bool autoSync: false
   property bool loading: false
   property string errorText: ""
   property string lastSyncText: ""
+  property bool editingLocation: false
 
   signal toggleUnit()
   signal toggleAutoSync()
+  signal requestCurrentLocation()
+  signal submitLocation(string query)
+
+  function openLocationEditor() {
+    locationInput.text = ""
+    editingLocation = true
+    locationInput.forceActiveFocus()
+  }
+
+  function closeLocationEditor() {
+    editingLocation = false
+    locationInput.focus = false
+  }
+
+  function commitLocation() {
+    var q = String(locationInput.text || "").trim()
+    if (!q) {
+      closeLocationEditor()
+      return
+    }
+    editingLocation = false
+    locationInput.focus = false
+    submitLocation(q)
+  }
 
   function fmtTemp(cVal) {
     if (cVal === null || cVal === undefined || !isFinite(Number(cVal))) return "--"
@@ -67,12 +93,14 @@ Item {
           anchors.margins: Style.space(10)
           spacing: Style.space(6)
 
-          // Sector title + unit toggle pill
+          // Sector title + location/auto/unit pill controls
           Row {
+            id: locHeaderRow
             width: parent.width
+            spacing: Style.space(4)
 
             Column {
-              width: parent.width - Style.space(62)
+              width: Math.max(60, locHeaderRow.width - locBtnsRow.width - locHeaderRow.spacing)
               spacing: 0
 
               PlainText {
@@ -84,39 +112,125 @@ Item {
                 font.bold: true
                 elide: Text.ElideRight
                 width: parent.width
+
+                MouseArea {
+                  anchors.fill: parent
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: root.editingLocation ? root.closeLocationEditor() : root.openLocationEditor()
+                }
               }
 
-              PlainText {
-                text: root.locationInfo && root.locationInfo.hasCoords
-                  ? Model.formatCoords(root.locationInfo.lat, root.locationInfo.lon)
-                  : "--.-°, --.-°"
-                color: Util.alpha(Commons.Color.foreground, 0.58)
-                font.pixelSize: Style.font.caption - 1
+              Row {
+                spacing: Style.space(5)
+                PlainText {
+                  text: root.locationInfo && root.locationInfo.hasCoords
+                    ? Model.formatCoords(root.locationInfo.lat, root.locationInfo.lon)
+                    : "--.-°, --.-°"
+                  color: Util.alpha(Commons.Color.foreground, 0.58)
+                  font.pixelSize: Style.font.caption - 1
+                }
+                PlainText {
+                  visible: root.locationMode === "auto" || root.locationMode === "custom"
+                  text: root.locationMode === "auto"
+                    ? "[" + root.strings.t("map.mode.auto") + "]"
+                    : "[" + root.strings.t("map.mode.custom") + "]"
+                  color: Util.alpha(Commons.Color.accent, 0.72)
+                  font.pixelSize: Style.font.caption - 2
+                  font.bold: true
+                }
               }
             }
 
-            Rectangle {
-              width: Style.space(56)
-              height: Style.space(22)
-              radius: height / 2
-              color: unitMouse.containsMouse ? Util.alpha(Commons.Color.accent, 0.25) : Util.alpha(Commons.Color.accent, 0.1)
-              border.width: 1
-              border.color: Util.alpha(Commons.Color.accent, 0.48)
+            Row {
+              id: locBtnsRow
+              spacing: Style.space(4)
+              anchors.verticalCenter: parent.verticalCenter
 
-              PlainText {
-                anchors.centerIn: parent
-                text: root.useImperial ? "°F / °C" : "°C / °F"
-                color: Commons.Color.accent
-                font.pixelSize: Style.font.caption - 1
-                font.bold: true
+              // Current location (GPS/IP auto) pill
+              Rectangle {
+                width: Style.space(24)
+                height: Style.space(22)
+                radius: height / 2
+                color: autoLocMouse.containsMouse || root.locationMode === "auto"
+                  ? Util.alpha(Commons.Color.accent, 0.25)
+                  : Util.alpha(Commons.Color.accent, 0.1)
+                border.width: 1
+                border.color: root.locationMode === "auto"
+                  ? Commons.Color.accent
+                  : Util.alpha(Commons.Color.accent, 0.45)
+
+                PlainText {
+                  anchors.centerIn: parent
+                  text: "\u{F01A4}"
+                  color: Commons.Color.accent
+                  font.pixelSize: Style.font.caption
+                }
+
+                MouseArea {
+                  id: autoLocMouse
+                  anchors.fill: parent
+                  hoverEnabled: true
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: {
+                    root.closeLocationEditor()
+                    root.requestCurrentLocation()
+                  }
+                }
               }
 
-              MouseArea {
-                id: unitMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.toggleUnit()
+              // Specify custom location pill
+              Rectangle {
+                width: Style.space(24)
+                height: Style.space(22)
+                radius: height / 2
+                color: editLocMouse.containsMouse || root.editingLocation
+                  ? Util.alpha(Commons.Color.accent, 0.25)
+                  : Util.alpha(Commons.Color.accent, 0.1)
+                border.width: 1
+                border.color: root.editingLocation
+                  ? Commons.Color.accent
+                  : Util.alpha(Commons.Color.accent, 0.45)
+
+                PlainText {
+                  anchors.centerIn: parent
+                  text: "\u{F034E}"
+                  color: Commons.Color.accent
+                  font.pixelSize: Style.font.caption
+                }
+
+                MouseArea {
+                  id: editLocMouse
+                  anchors.fill: parent
+                  hoverEnabled: true
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: root.editingLocation ? root.closeLocationEditor() : root.openLocationEditor()
+                }
+              }
+
+              // Unit toggle pill
+              Rectangle {
+                width: Style.space(52)
+                height: Style.space(22)
+                radius: height / 2
+                color: unitMouse.containsMouse ? Util.alpha(Commons.Color.accent, 0.25) : Util.alpha(Commons.Color.accent, 0.1)
+                border.width: 1
+                border.color: Util.alpha(Commons.Color.accent, 0.48)
+
+                PlainText {
+                  anchors.centerIn: parent
+                  text: root.useImperial ? "°F / °C" : "°C / °F"
+                  color: Commons.Color.accent
+                  font.pixelSize: Style.font.caption - 1
+                  font.bold: true
+                }
+
+                MouseArea {
+                  id: unitMouse
+                  anchors.fill: parent
+                  hoverEnabled: true
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: root.toggleUnit()
+                }
               }
             }
           }
@@ -210,8 +324,147 @@ Item {
       }
     }
 
-    // 3-day outlook
+    // Inline location editor (replaces outlook label while editing)
+    Rectangle {
+      id: editorBar
+      visible: root.editingLocation
+      width: parent.width
+      height: Style.space(28)
+      radius: height / 2
+      color: Util.mix(Commons.Color.background, Commons.Color.accent, 0.08)
+      border.width: 1
+      border.color: Commons.Color.accent
+
+      Row {
+        anchors.fill: parent
+        anchors.leftMargin: Style.space(10)
+        anchors.rightMargin: Style.space(4)
+        spacing: Style.space(6)
+
+        PlainText {
+          text: "\u{F0349}"
+          color: Commons.Color.accent
+          font.pixelSize: Style.font.caption
+          anchors.verticalCenter: parent.verticalCenter
+        }
+
+        Item {
+          width: Math.max(80, editorBar.width - Style.space(166))
+          height: parent.height
+
+          PlainText {
+            visible: !locationInput.text
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.strings.t("map.locPlaceholder")
+            color: Util.alpha(Commons.Color.foreground, 0.45)
+            font.pixelSize: Style.font.caption
+          }
+
+          TextInput {
+            id: locationInput
+            anchors.fill: parent
+            verticalAlignment: TextInput.AlignVCenter
+            color: Commons.Color.foreground
+            selectionColor: Commons.Color.accent
+            selectedTextColor: Commons.Color.background
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+            maximumLength: 64
+            clip: true
+            Keys.onReturnPressed: root.commitLocation()
+            Keys.onEnterPressed: root.commitLocation()
+            Keys.onEscapePressed: root.closeLocationEditor()
+          }
+        }
+
+        // SET button
+        Rectangle {
+          width: setLbl.implicitWidth + Style.space(14)
+          height: Style.space(20)
+          radius: height / 2
+          anchors.verticalCenter: parent.verticalCenter
+          color: setMouse.containsMouse ? Commons.Color.accent : Util.alpha(Commons.Color.accent, 0.2)
+          border.width: 1
+          border.color: Commons.Color.accent
+
+          PlainText {
+            id: setLbl
+            anchors.centerIn: parent
+            text: root.strings.t("map.setButton")
+            color: setMouse.containsMouse ? Commons.Color.background : Commons.Color.accent
+            font.pixelSize: Style.font.caption - 1
+            font.bold: true
+          }
+
+          MouseArea {
+            id: setMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.commitLocation()
+          }
+        }
+
+        // AUTO button
+        Rectangle {
+          width: autoLbl.implicitWidth + Style.space(12)
+          height: Style.space(20)
+          radius: height / 2
+          anchors.verticalCenter: parent.verticalCenter
+          color: autoBtnMouse.containsMouse ? Util.alpha(Commons.Color.accent, 0.28) : Util.alpha(Commons.Color.accent, 0.1)
+          border.width: 1
+          border.color: Util.alpha(Commons.Color.accent, 0.45)
+
+          PlainText {
+            id: autoLbl
+            anchors.centerIn: parent
+            text: root.strings.t("map.autoButton")
+            color: Commons.Color.accent
+            font.pixelSize: Style.font.caption - 1
+            font.bold: true
+          }
+
+          MouseArea {
+            id: autoBtnMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+              root.closeLocationEditor()
+              root.requestCurrentLocation()
+            }
+          }
+        }
+
+        // Cancel button
+        Rectangle {
+          width: Style.space(20)
+          height: Style.space(20)
+          radius: height / 2
+          anchors.verticalCenter: parent.verticalCenter
+          color: cancelMouse.containsMouse ? Util.alpha(Commons.Color.foreground, 0.18) : "transparent"
+
+          PlainText {
+            anchors.centerIn: parent
+            text: "\u{F0156}"
+            color: Util.alpha(Commons.Color.foreground, 0.72)
+            font.pixelSize: Style.font.caption - 1
+          }
+
+          MouseArea {
+            id: cancelMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.closeLocationEditor()
+          }
+        }
+      }
+    }
+
+    // 3-day outlook label (hidden while inline editor is open)
     PlainText {
+      visible: !root.editingLocation
       text: root.strings.t("map.outlook")
       color: Util.alpha(Commons.Color.foreground, 0.72)
       font.pixelSize: Style.font.caption

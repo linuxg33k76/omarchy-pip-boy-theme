@@ -393,6 +393,39 @@ function parseLocationFile(raw) {
   }
 }
 
+function parseSavedLocation(raw) {
+  var data = typeof raw === "string" ? safeJsonParse(raw) : raw
+  if (!data || typeof data !== "object") return null
+  var mode = String(data.mode || "").trim().toLowerCase()
+  if (mode === "auto") return { mode: "auto", loc: null }
+  if (mode === "custom") {
+    var loc = parseLocationFile(data)
+    if (loc && loc.hasCoords) return { mode: "custom", loc: loc }
+  }
+  return null
+}
+
+// Accepts either a city/state query ("Denver, CO") or "lat, lon" coordinates.
+function parseLocationQuery(raw) {
+  var text = cleanPlainText(raw || "", 64)
+  if (!text) return null
+  var coordMatch = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/.exec(text)
+  if (coordMatch) {
+    var lat = Number(coordMatch[1])
+    var lon = Number(coordMatch[2])
+    if (isFinite(lat) && isFinite(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
+      return {
+        type: "coords",
+        lat: lat,
+        lon: lon,
+        name: formatCoords(lat, lon)
+      }
+    }
+    return null
+  }
+  return { type: "name", query: text }
+}
+
 var US_STATES = {
   AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California",
   CO: "Colorado", CT: "Connecticut", DE: "Delaware", FL: "Florida", GA: "Georgia",
@@ -648,6 +681,8 @@ if (typeof module !== "undefined" && module.exports) {
     totalSizeBytes: totalSizeBytes,
     formatRelativeAge: formatRelativeAge,
     parseLocationFile: parseLocationFile,
+    parseSavedLocation: parseSavedLocation,
+    parseLocationQuery: parseLocationQuery,
     parseGeocodeResponse: parseGeocodeResponse,
     weatherConditionKey: weatherConditionKey,
     weatherIcon: weatherIcon,
